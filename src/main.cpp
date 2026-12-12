@@ -663,6 +663,20 @@ void displaySystemStatus(const ControlState& ctrl) {
                   (unsigned long)sentencesPerSec, gps.satellites.value(),
                   gps.location.isValid() ? "YES" : "NO");
 
+    // Bench check of the RC link without IMU/GNSS: raw pulse widths and the
+    // mapped stick values. readChannel() returns 0 for a lost channel.
+    if (currentMode == MODE_MANUAL) {
+        if (!rc_receiver.hasSeenSignal()) {
+            Serial.println("[RC] No receiver signal");
+        } else {
+            Serial.printf("[RC] CH1..6: %4d %4d %4d %4d %4d %4d | steer %6.1f deg | thr %6.1f %%\n",
+                          rc_receiver.readChannel(0), rc_receiver.readChannel(1),
+                          rc_receiver.readChannel(2), rc_receiver.readChannel(3),
+                          rc_receiver.readChannel(4), rc_receiver.readChannel(5),
+                          rc_receiver.steerAngleDeg(), rc_receiver.throttlePercent());
+        }
+    }
+
     if (currentMode == MODE_HEADING_HOLD || currentMode == MODE_ANCHOR_HOLD) {
         if (ctrl.imuLost) {
             Serial.println("[WARN] IMU data stale - ESC/Servo neutral");

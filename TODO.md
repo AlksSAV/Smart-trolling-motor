@@ -54,7 +54,8 @@
 - [ ] Test GNSS fix outdoors (verify real coordinates and bearing)
 - [ ] Test ANCHOR_HOLD with real GPS fix (only simulated target tested so far)
 - [ ] Test GNSS-loss guard in ANCHOR_HOLD (force fix loss)
-- [ ] Integrate RC receiver (HotRC DS650) for mode switching via PWM channels; реверс в MANUAL получится сам: 1000-1500 µs назад, 1500-2000 µs вперёд
+- [x] Integrate RC receiver (HotRC DS650) — код готов (`src/rc_receiver.*`, коммит 2136d2b, 2026-11-17): 6 каналов PWM, CH3 (3-позиционный переключатель) переключает режимы с debounce 100 мс, CH1/CH2 passthrough в MANUAL, failsafe в MANUAL при потере всех каналов; сборка RAM 8.7%, Flash 6.1%, без предупреждений. **На железе НЕ проверено**
+- [ ] RC receiver: проверить на железе — уровни сигнала (3.3/5 В), соответствие стик↔канал, знак серво, поведение failsafe
 - [ ] Tune PID coefficients for boat dynamics (HEADING_* параметры, LOITER_RADIUS_M)
 - [ ] Реверс на воде: проверить поведение лодки при тяге назад с носа (гипотеза о неустойчивости по курсу не проверена), начать с малой мощности
 - [ ] Add safety features (timeout, max distance, motor failsafe)

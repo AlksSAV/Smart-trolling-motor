@@ -14,7 +14,7 @@ a servo, +/-45 deg from the centerline.
 | GNSS | u-blox UBX-M10050 (M10, SPG 5.10) | UART1 (38400) | TX 17 -> GNSS RX, RX 18 <- GNSS TX |
 | ESC | Flycolor 90A marine, bidirectional PWM | LEDC 50 Hz | GPIO 15 |
 | Steering servo | digital PWM, 1000-2000 us; firmware assumes +/-90 deg (180 deg servo planned, current one is +/-45 deg) | LEDC 50 Hz | GPIO 16 |
-| RC receiver | HotRC DS650 (6 ch) | GPIO input | 4-7, 10-11 (not integrated) |
+| RC receiver | HotRC DS650 (6 ch) | GPIO input | CH1-CH6 on 4-7, 10-11 (integrated; levels/stick mapping not verified) |
 
 Pin assignment: `docs/pinmap.md` (single source). Equipment registry: `docs/equipment.md`.
 
@@ -54,12 +54,21 @@ Pin assignment: `docs/pinmap.md` (single source). Equipment registry: `docs/equi
 ## Software
 
 Main firmware in `src/main.cpp` (self-contained). Heading EKF in `src/ekf_heading.h/.cpp`.
+RC receiver in `src/rc_receiver.h/.cpp`: one CHANGE interrupt per pin (6 channels),
+pulse widths measured IRAM-safe; CH3 (3-position switch) selects the mode,
+CH1 (steering, +/-90 deg) and CH2 (throttle, +/-100 %) pass through in MANUAL.
+Failsafe: if every channel goes stale after the first valid pulse, the mode is
+forced to MANUAL; before any signal has been seen the receiver is ignored
+(bench/serial testing is unaffected).
 
 ### Operating modes
-1. **MANUAL** — ESC and servo at neutral. (RC control is a future task.)
+1. **MANUAL** — pass-through from the RC sticks when a receiver signal is
+   present (CH1 steering, CH2 throttle through `ESCController`); with no signal
+   (bench, serial-only control) ESC and servo stay at neutral.
 2. **HEADING_HOLD** — the boat is under way and holds its course. Steering only:
    the ESC keeps the throttle the motor had at the moment the mode was entered
-   (`headingHoldBaseEscUs`) and never changes speed, the servo rudders
+   (`AnchorHold::heading_hold_base_esc_us`, set on mode entry) and never changes
+   speed, the servo rudders
    proportionally to the heading error (clamped to +/-90 deg, dead zone 5 deg).
    Not a standstill mode.
 3. **ANCHOR_HOLD** — GNSS holds the position; both ESC and servo active, thrust
@@ -68,6 +77,10 @@ Main firmware in `src/main.cpp` (self-contained). Heading EKF in `src/ekf_headin
 Mode is switched by serial command: `M` (manual), `H` (heading hold),
 `A` (anchor hold, requires a GNSS fix), `S` (anchor hold with a simulated target
 for indoor testing). `L` toggles the 20 Hz CSV tuning log (prefix `LOG,`).
+Mode is also switched by the RC 3-position switch on CH3: <1300 us = MANUAL,
+1300-1700 us = HEADING_HOLD, >1700 us = ANCHOR_HOLD, with a 100 ms settle
+debounce. `H` and `A` via RC are refused when their entry conditions are not
+met (same as the serial commands).
 
 ### Heading EKF (2 states)
 
@@ -183,8 +196,8 @@ ramps it at `ramp_rate` us/s toward the target.
   (parser not written yet). Current Q/R are placeholders.
 - EKF: verify `seedHeading` on the first COG (true-north frame). On standstill the
   constant heading offset remains — no COG, no correction.
-- RC receiver integration (mode switching, manual control; 1000-1500 us = reverse,
-  1500-2000 us = forward).
+- RC receiver: verify on hardware — signal levels (3.3/5 V), stick-to-channel
+  mapping, servo sign; then tune MANUAL pass-through and failsafe behaviour.
 - Magnetic declination: `seedHeading` puts the heading into the true-north frame on
   the first valid COG, but the offset is not separated into mounting, declination
   and magnetometer bias, and it is not available at standstill. The yaw direction
